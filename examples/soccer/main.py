@@ -32,7 +32,7 @@ REFEREE_CLASS_ID = 3
 STRIDE = 60
 CONFIG = SoccerPitchConfiguration()
 
-COLORS = ["#FF1493", "#00BFFF", "#FF6347", "#FFD700"]
+COLORS = ["#35E4CE", "#FF9364", "#B6C2D2", "#F6D365"]
 VERTEX_LABEL_ANNOTATOR = sv.VertexLabelAnnotator(
     color=[sv.Color.from_hex(color) for color in CONFIG.colors],
     text_color=sv.Color.from_hex("#FFFFFF"),
@@ -411,7 +411,7 @@ def run_radar(source_video_path: str, device: str) -> Iterator[np.ndarray]:
 
         h, w, _ = frame.shape
         radar = render_radar(detections, keypoints, color_lookup)
-        radar = sv.resize_image(radar, (w // 2, h // 2))
+        radar = sv.resize_image(radar, (int(w * 0.23), int(h * 0.23)))
         radar_h, radar_w, _ = radar.shape
         rect = sv.Rect(
             x=w // 2 - radar_w // 2, y=h - radar_h, width=radar_w, height=radar_h
@@ -421,7 +421,11 @@ def run_radar(source_video_path: str, device: str) -> Iterator[np.ndarray]:
 
 
 def main(
-    source_video_path: str, target_video_path: str, device: str, mode: Mode
+    source_video_path: str,
+    target_video_path: str,
+    device: str,
+    mode: Mode,
+    display: bool = True,
 ) -> None:
     if mode == Mode.PITCH_DETECTION:
         frame_generator = run_pitch_detection(
@@ -453,10 +457,12 @@ def main(
         for frame in frame_generator:
             sink.write_frame(frame)
 
-            cv2.imshow("frame", frame)
-            if cv2.waitKey(1) & 0xFF == ord("q"):
-                break
-        cv2.destroyAllWindows()
+            if display:
+                cv2.imshow("frame", frame)
+                if cv2.waitKey(1) & 0xFF == ord("q"):
+                    break
+        if display:
+            cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":

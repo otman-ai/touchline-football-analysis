@@ -1,13 +1,11 @@
 from collections.abc import Generator, Iterable
 from typing import TypeVar
 
+import cv2
 import numpy as np
 import supervision as sv
-import torch
-import umap
 from sklearn.cluster import KMeans
 from tqdm import tqdm
-from transformers import AutoProcessor, SiglipVisionModel
 
 V = TypeVar("V")
 
@@ -55,6 +53,11 @@ class TeamClassifier:
         """
         self.device = device
         self.batch_size = batch_size
+        import torch
+        import umap
+        from transformers import AutoProcessor, SiglipVisionModel
+
+        self.torch = torch
         self.features_model = SiglipVisionModel.from_pretrained(SIGLIP_MODEL_PATH).to(
             device
         )
@@ -76,13 +79,15 @@ class TeamClassifier:
         crops = [sv.cv2_to_pillow(crop) for crop in crops]
         batches = create_batches(crops, self.batch_size)
         data = []
-        with torch.no_grad():
+        with self.torch.no_grad():
             for batch in tqdm(batches, desc="Embedding extraction"):
                 inputs = self.processor(images=batch, return_tensors="pt").to(
                     self.device
                 )
                 outputs = self.features_model(**inputs)
-                embeddings = torch.mean(outputs.last_hidden_state, dim=1).cpu().numpy()
+                embeddings = self.torch.mean(
+                    outputs.last_hidden_state, dim=1
+                ).cpu().numpy()
                 data.append(embeddings)
 
         return np.concatenate(data)
@@ -121,3 +126,45 @@ class TeamClassifier:
         data = self.extract_features(crops)
         projections = self.reducer.transform(data)
         return self.cluster_model.predict(projections)
+
+
+class ColorKMeansTeamClassifier:
+    """Cluster player crops by kit color without a pretrained vision model."""
+
+    def __init__(self):
+        self.cluster_model = KMeans(n_clusters=2, n_init=10, random_state=42)
+
+    @staticmethod
+    def _features(crops: list[np.ndarray]) -> np.ndarray:
+        features = []
+        for crop in crops:
+            if crop.size == 0:
+                continue
+            # The upper part of the bounding box is more likely to contain the shirt.
+            height, width = crop.shape[:2]
+            upper = crop[
+                int(height * 0.15):max(int(height * 0.15) + 1, int(height * 0.6)),
+                int(width * 0.2):max(int(width * 0.2) + 1, int(width * 0.8)),
+            ]
+            hsv = cv2.cvtColor(upper, cv2.COLOR_BGR2HSV)
+            histogram = cv2.calcHist(
+                [hsv], [0, 1, 2], None, [18, 4, 4], [0, 180, 0, 256, 0, 256]
+            )
+            histogram = cv2.normalize(histogram, histogram).flatten()
+            features.append(histogram)
+        if not features:
+            raise ValueError("Cannot fit team classifier without a non-empty crop")
+        return np.asarray(features, dtype=np.float32)
+
+    def fit(self, crops: list[np.ndarray]) -> None:
+        features = self._features(crops)
+        if len(features) < 2:
+            raise ValueError("At least two player crops are needed to cluster teams.")
+        self.cluster_model.fit(features)
+
+    def predict(self, crops: list[np.ndarray]) -> np.ndarray:
+        if not crops:
+            return np.array([], dtype=int)
+        if any(crop.size == 0 for crop in crops):
+            raise ValueError("Cannot predict teams for empty crops")
+        return self.cluster_model.predict(self._features(crops))

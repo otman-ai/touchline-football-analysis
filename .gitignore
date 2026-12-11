@@ -159,3 +159,11 @@ Desktop.ini
 .plans/
 .reports/
 .temp/
+
+# Local footage, model weights, outputs and credentials
+examples/soccer/data/
+outputs/
+*.pt
+*.mp4
+.env.*
+.modal.toml

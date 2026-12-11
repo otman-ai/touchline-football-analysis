@@ -1,2 +1,4 @@
 ultralytics
 gdown
+streamlit
+modal>=1.6,<2

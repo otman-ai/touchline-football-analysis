@@ -1,5 +1,20 @@
 # Soccer AI ⚽
 
+## Local video analysis web app
+
+The Streamlit app lets you upload a match clip, choose a vision mode, review the annotated result, and download it. Full Match Analysis defaults to HSV kit-color features clustered with KMeans, so it does not load or download SigLIP. Choose the optional SigLIP + UMAP + KMeans classifier in the app for appearance embeddings; that option loads the SigLIP model on first use. Player and pitch inference run in batches, and fast ball detection scans the full frame once instead of scanning many overlapping crops. Select tiled ball detection for small distant balls, or enable experimental parallel CPU inference if your processor has spare cores. CUDA is selected automatically when PyTorch detects it.
+
+From the repository root, install the example dependencies and download the required model weights:
+
+```bash
+pip install -e .
+pip install -r examples/soccer/requirements.txt
+bash examples/soccer/setup.sh
+streamlit run examples/soccer/app.py
+```
+
+The Bash setup script also downloads sample videos. On Windows, use `powershell -ExecutionPolicy Bypass -File examples/soccer/setup.ps1` to download model weights, adding `-IncludeSamples` to download the sample videos from [Hugging Face](https://huggingface.co/datasets/dbal0503/Bundesliga/tree/main/Bundesliga/Clips). Open the local URL printed by Streamlit. Choose `RADAR` to see tracked players overlaid on a top-down pitch. The output MP4 does not include the original audio track.
+
 ## 💻 install
 
 Install from source with [Python 3.11 or newer](https://www.python.org/).
@@ -25,9 +40,8 @@ Original data comes from the [DFL - Bundesliga Data Shootout](https://www.kaggle
 
 - [YOLOv8](https://docs.ultralytics.com/models/yolov8/) (Player Detection) - Detects players, goalkeepers, referees, and the ball in the video.
 - [YOLOv8](https://docs.ultralytics.com/models/yolov8/) (Pitch Detection) - Identifies the soccer field boundaries and key points.
-- [SigLIP](https://huggingface.co/docs/transformers/en/model_doc/siglip) - Extracts features from image crops of players.
-- [UMAP](https://umap-learn.readthedocs.io/en/latest/) - Reduces the dimensionality of the extracted features for easier clustering.
-- [KMeans](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html) - Clusters the reduced-dimension features to classify players into two teams.
+- [KMeans](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html) - The default full-analysis classifier clusters HSV kit-color histograms into two teams.
+- [SigLIP](https://huggingface.co/docs/transformers/en/model_doc/siglip) and [UMAP](https://umap-learn.readthedocs.io/en/latest/) - Optional appearance-embedding pipeline, followed by KMeans, available in the full-analysis app settings.
 
 ## 🛠️ modes
 
